@@ -1,0 +1,739 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Four-Bar Linkage Simulator</title>
+  <style>
+    :root {
+      color-scheme: light;
+      --bg: #eef2f5;
+      --panel: #ffffff;
+      --ink: #162033;
+      --muted: #667085;
+      --line: #d7dee8;
+      --blue: #1f6feb;
+      --teal: #087f8c;
+      --red: #d94835;
+      --gold: #c98900;
+      --green: #277a48;
+      --shadow: 0 18px 45px rgba(22, 32, 51, 0.12);
+    }
+
+    * {
+      box-sizing: border-box;
+    }
+
+    body {
+      margin: 0;
+      min-height: 100vh;
+      font-family: Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      background:
+        linear-gradient(180deg, rgba(238, 242, 245, 0.96), rgba(226, 233, 238, 0.96)),
+        radial-gradient(circle at 10% 20%, rgba(31, 111, 235, 0.12), transparent 28%),
+        radial-gradient(circle at 88% 10%, rgba(8, 127, 140, 0.12), transparent 26%);
+      color: var(--ink);
+    }
+
+    .app {
+      width: min(1440px, 100%);
+      min-height: 100vh;
+      margin: 0 auto;
+      display: grid;
+      grid-template-columns: minmax(290px, 360px) 1fr;
+      gap: 18px;
+      padding: 18px;
+    }
+
+    aside,
+    main {
+      background: rgba(255, 255, 255, 0.92);
+      border: 1px solid rgba(215, 222, 232, 0.9);
+      border-radius: 8px;
+      box-shadow: var(--shadow);
+    }
+
+    aside {
+      display: flex;
+      flex-direction: column;
+      gap: 18px;
+      padding: 18px;
+      overflow: auto;
+    }
+
+    main {
+      position: relative;
+      min-height: calc(100vh - 36px);
+      overflow: hidden;
+    }
+
+    header h1 {
+      margin: 0 0 8px;
+      font-size: clamp(1.6rem, 2.5vw, 2.35rem);
+      line-height: 1.04;
+      letter-spacing: 0;
+    }
+
+    header p {
+      margin: 0;
+      color: var(--muted);
+      line-height: 1.45;
+      font-size: 0.95rem;
+    }
+
+    .controls {
+      display: grid;
+      gap: 14px;
+    }
+
+    .control {
+      display: grid;
+      gap: 8px;
+      padding: 12px;
+      border: 1px solid var(--line);
+      border-radius: 8px;
+      background: #fbfcfe;
+    }
+
+    .control label,
+    .toggle-row label {
+      display: flex;
+      align-items: baseline;
+      justify-content: space-between;
+      gap: 10px;
+      font-weight: 700;
+      font-size: 0.92rem;
+    }
+
+    .value {
+      color: var(--muted);
+      font-variant-numeric: tabular-nums;
+      font-weight: 650;
+    }
+
+    input[type="range"] {
+      width: 100%;
+      accent-color: var(--blue);
+    }
+
+    .toolbar {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 10px;
+    }
+
+    button,
+    select {
+      min-height: 42px;
+      border: 1px solid var(--line);
+      border-radius: 8px;
+      background: #ffffff;
+      color: var(--ink);
+      font: inherit;
+      font-weight: 700;
+    }
+
+    button {
+      cursor: pointer;
+      transition: transform 120ms ease, border-color 120ms ease, background 120ms ease;
+    }
+
+    button:hover {
+      border-color: #aeb9c8;
+      background: #f7f9fc;
+    }
+
+    button:active {
+      transform: translateY(1px);
+    }
+
+    .primary {
+      background: var(--ink);
+      color: #ffffff;
+      border-color: var(--ink);
+    }
+
+    .primary:hover {
+      background: #243049;
+    }
+
+    .toggle-row {
+      display: grid;
+      gap: 10px;
+      padding: 12px;
+      border: 1px solid var(--line);
+      border-radius: 8px;
+    }
+
+    .toggle-row input {
+      width: 18px;
+      height: 18px;
+      accent-color: var(--teal);
+    }
+
+    .status {
+      display: grid;
+      gap: 8px;
+      padding: 12px;
+      border: 1px solid var(--line);
+      border-radius: 8px;
+      background: #f8fafc;
+      color: var(--muted);
+      font-size: 0.91rem;
+      line-height: 1.4;
+    }
+
+    .status strong {
+      color: var(--ink);
+    }
+
+    .legend {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 8px;
+      font-size: 0.86rem;
+      color: var(--muted);
+    }
+
+    .legend span {
+      display: flex;
+      align-items: center;
+      gap: 7px;
+    }
+
+    .swatch {
+      width: 18px;
+      height: 4px;
+      border-radius: 999px;
+      background: currentColor;
+    }
+
+    canvas {
+      display: block;
+      width: 100%;
+      height: 100%;
+      min-height: calc(100vh - 36px);
+      background: #fafdff;
+    }
+
+    .canvas-label {
+      position: absolute;
+      left: 18px;
+      right: 18px;
+      bottom: 18px;
+      display: flex;
+      justify-content: space-between;
+      gap: 12px;
+      color: rgba(22, 32, 51, 0.72);
+      font-size: 0.82rem;
+      pointer-events: none;
+    }
+
+    .pill {
+      padding: 7px 10px;
+      border: 1px solid rgba(215, 222, 232, 0.88);
+      border-radius: 999px;
+      background: rgba(255, 255, 255, 0.84);
+      backdrop-filter: blur(10px);
+    }
+
+    @media (max-width: 880px) {
+      .app {
+        grid-template-columns: 1fr;
+      }
+
+      aside {
+        max-height: none;
+      }
+
+      main,
+      canvas {
+        min-height: 58vh;
+      }
+    }
+  </style>
+</head>
+<body>
+  <div class="app">
+    <aside>
+      <header>
+        <h1>Four-Bar Linkage</h1>
+        <p>Adjust the grounded link, crank, coupler, and rocker lengths. The canvas traces a point on the coupler as the crank rotates.</p>
+      </header>
+
+      <section class="controls" aria-label="Link length controls">
+        <div class="control">
+          <label for="l1">L1 Ground <span class="value" id="l1Value">180</span></label>
+          <input id="l1" type="range" min="80" max="320" value="180" step="1">
+        </div>
+        <div class="control">
+          <label for="l2">L2 Crank <span class="value" id="l2Value">75</span></label>
+          <input id="l2" type="range" min="30" max="220" value="75" step="1">
+        </div>
+        <div class="control">
+          <label for="l3">L3 Coupler <span class="value" id="l3Value">190</span></label>
+          <input id="l3" type="range" min="40" max="260" value="190" step="1">
+        </div>
+        <div class="control">
+          <label for="l4">L4 Rocker <span class="value" id="l4Value">140</span></label>
+          <input id="l4" type="range" min="40" max="260" value="140" step="1">
+        </div>
+      </section>
+
+      <section class="controls" aria-label="Animation controls">
+        <div class="control">
+          <label for="speed">Speed <span class="value" id="speedValue">1.00x</span></label>
+          <input id="speed" type="range" min="0.1" max="2.5" value="1" step="0.05">
+        </div>
+        <div class="control">
+          <label for="point">Coupler Point <span class="value" id="pointValue">0.45</span></label>
+          <input id="point" type="range" min="0" max="1" value="0.45" step="0.01">
+        </div>
+        <div class="toolbar">
+          <button class="primary" id="playPause" type="button">Pause</button>
+          <button id="clearTrail" type="button">Clear Trail</button>
+        </div>
+        <div class="toolbar">
+          <button id="reset" type="button">Reset</button>
+          <select id="branch" aria-label="Assembly branch">
+            <option value="open">Open branch</option>
+            <option value="crossed">Crossed branch</option>
+          </select>
+        </div>
+        <div class="toggle-row">
+          <label for="showGhost">
+            Show reachable envelope
+            <input id="showGhost" type="checkbox" checked>
+          </label>
+        </div>
+      </section>
+
+      <section class="status" aria-live="polite">
+        <div><strong>Status:</strong> <span id="statusText">Solving linkage...</span></div>
+        <div><strong>Grashof:</strong> <span id="grashofText">Checking...</span></div>
+        <div><strong>Trail:</strong> <span id="trailText">0 points</span></div>
+      </section>
+
+      <section class="legend" aria-label="Canvas legend">
+        <span style="color: var(--blue);"><i class="swatch"></i>links</span>
+        <span style="color: var(--red);"><i class="swatch"></i>coupler curve</span>
+        <span style="color: var(--gold);"><i class="swatch"></i>joints</span>
+        <span style="color: var(--teal);"><i class="swatch"></i>coupler point</span>
+      </section>
+    </aside>
+
+    <main>
+      <canvas id="canvas"></canvas>
+      <div class="canvas-label">
+        <span class="pill">Fixed pivots: A and D</span>
+        <span class="pill">Circle intersections solve B-C-D closure</span>
+      </div>
+    </main>
+  </div>
+
+  <script>
+    const canvas = document.getElementById("canvas");
+    const ctx = canvas.getContext("2d");
+
+    const inputs = {
+      l1: document.getElementById("l1"),
+      l2: document.getElementById("l2"),
+      l3: document.getElementById("l3"),
+      l4: document.getElementById("l4"),
+      speed: document.getElementById("speed"),
+      point: document.getElementById("point"),
+      branch: document.getElementById("branch"),
+      showGhost: document.getElementById("showGhost")
+    };
+
+    const labels = {
+      l1: document.getElementById("l1Value"),
+      l2: document.getElementById("l2Value"),
+      l3: document.getElementById("l3Value"),
+      l4: document.getElementById("l4Value"),
+      speed: document.getElementById("speedValue"),
+      point: document.getElementById("pointValue"),
+      status: document.getElementById("statusText"),
+      grashof: document.getElementById("grashofText"),
+      trail: document.getElementById("trailText")
+    };
+
+    const buttons = {
+      playPause: document.getElementById("playPause"),
+      clearTrail: document.getElementById("clearTrail"),
+      reset: document.getElementById("reset")
+    };
+
+    const defaults = {
+      l1: 180,
+      l2: 75,
+      l3: 190,
+      l4: 140,
+      speed: 1,
+      point: 0.45,
+      branch: "open",
+      showGhost: true
+    };
+
+    const state = {
+      angle: 0,
+      running: true,
+      lastTime: performance.now(),
+      trail: [],
+      lastReachable: false,
+      scale: 1,
+      origin: { x: 0, y: 0 }
+    };
+
+    function values() {
+      return {
+        l1: Number(inputs.l1.value),
+        l2: Number(inputs.l2.value),
+        l3: Number(inputs.l3.value),
+        l4: Number(inputs.l4.value),
+        speed: Number(inputs.speed.value),
+        point: Number(inputs.point.value),
+        branch: inputs.branch.value,
+        showGhost: inputs.showGhost.checked
+      };
+    }
+
+    function updateLabels() {
+      const v = values();
+      labels.l1.textContent = v.l1.toFixed(0);
+      labels.l2.textContent = v.l2.toFixed(0);
+      labels.l3.textContent = v.l3.toFixed(0);
+      labels.l4.textContent = v.l4.toFixed(0);
+      labels.speed.textContent = `${v.speed.toFixed(2)}x`;
+      labels.point.textContent = v.point.toFixed(2);
+      labels.trail.textContent = `${state.trail.length} point${state.trail.length === 1 ? "" : "s"}`;
+      labels.grashof.textContent = grashofLabel(v);
+    }
+
+    function grashofLabel(v) {
+      const lengths = [v.l1, v.l2, v.l3, v.l4].sort((a, b) => a - b);
+      const [s, p, q, l] = lengths;
+      if (Math.abs(s + l - p - q) < 0.001) return "change-point linkage";
+      return s + l < p + q ? "Grashof rotation possible" : "non-Grashof rocker";
+    }
+
+    function circleIntersection(c0, r0, c1, r1, branch) {
+      const dx = c1.x - c0.x;
+      const dy = c1.y - c0.y;
+      const d = Math.hypot(dx, dy);
+      const epsilon = 0.000001;
+
+      if (d > r0 + r1 + epsilon) return null;
+      if (d < Math.abs(r0 - r1) - epsilon) return null;
+      if (d < epsilon && Math.abs(r0 - r1) < epsilon) return null;
+
+      const a = (r0 * r0 - r1 * r1 + d * d) / (2 * d);
+      const hSquared = Math.max(0, r0 * r0 - a * a);
+      const h = Math.sqrt(hSquared);
+      const xm = c0.x + (a * dx) / d;
+      const ym = c0.y + (a * dy) / d;
+      const rx = -dy * (h / d);
+      const ry = dx * (h / d);
+
+      const first = { x: xm + rx, y: ym + ry };
+      const second = { x: xm - rx, y: ym - ry };
+      return branch === "open" ? first : second;
+    }
+
+    function solve(angle, v) {
+      const a = { x: 0, y: 0 };
+      const d = { x: v.l1, y: 0 };
+      const b = {
+        x: Math.cos(angle) * v.l2,
+        y: Math.sin(angle) * v.l2
+      };
+      const c = circleIntersection(b, v.l3, d, v.l4, v.branch);
+      if (!c) return { reachable: false, a, b, c: null, d, coupler: null };
+
+      const coupler = {
+        x: b.x + (c.x - b.x) * v.point,
+        y: b.y + (c.y - b.y) * v.point
+      };
+      return { reachable: true, a, b, c, d, coupler };
+    }
+
+    function configureCanvas() {
+      const rect = canvas.getBoundingClientRect();
+      const dpr = window.devicePixelRatio || 1;
+      canvas.width = Math.max(1, Math.round(rect.width * dpr));
+      canvas.height = Math.max(1, Math.round(rect.height * dpr));
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    }
+
+    function updateTransform(v) {
+      const rect = canvas.getBoundingClientRect();
+      const maxReach = v.l1 + v.l2 + v.l3 + v.l4;
+      const widthUnits = Math.max(maxReach * 0.78, v.l1 + v.l2 + v.l3 * 0.7);
+      const heightUnits = Math.max(v.l2 + v.l3 + v.l4, maxReach * 0.54);
+      state.scale = Math.min((rect.width - 80) / widthUnits, (rect.height - 80) / heightUnits);
+      state.scale = Math.max(0.5, state.scale);
+      state.origin = {
+        x: rect.width / 2 - (v.l1 * state.scale) / 2,
+        y: rect.height / 2 + 35
+      };
+    }
+
+    function toScreen(point) {
+      return {
+        x: state.origin.x + point.x * state.scale,
+        y: state.origin.y - point.y * state.scale
+      };
+    }
+
+    function drawGrid(rect) {
+      ctx.save();
+      ctx.clearRect(0, 0, rect.width, rect.height);
+      ctx.fillStyle = "#fafdff";
+      ctx.fillRect(0, 0, rect.width, rect.height);
+      ctx.strokeStyle = "#e9eef5";
+      ctx.lineWidth = 1;
+
+      const spacing = 48;
+      for (let x = 0; x <= rect.width; x += spacing) {
+        ctx.beginPath();
+        ctx.moveTo(x, 0);
+        ctx.lineTo(x, rect.height);
+        ctx.stroke();
+      }
+      for (let y = 0; y <= rect.height; y += spacing) {
+        ctx.beginPath();
+        ctx.moveTo(0, y);
+        ctx.lineTo(rect.width, y);
+        ctx.stroke();
+      }
+      ctx.restore();
+    }
+
+    function drawReachEnvelope(v) {
+      const a = toScreen({ x: 0, y: 0 });
+      const d = toScreen({ x: v.l1, y: 0 });
+      ctx.save();
+      ctx.setLineDash([8, 8]);
+      ctx.lineWidth = 1.5;
+      ctx.strokeStyle = "rgba(31, 111, 235, 0.22)";
+      ctx.beginPath();
+      ctx.arc(a.x, a.y, v.l2 * state.scale, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.strokeStyle = "rgba(8, 127, 140, 0.18)";
+      ctx.beginPath();
+      ctx.arc(d.x, d.y, v.l4 * state.scale, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.restore();
+    }
+
+    function drawTrail() {
+      if (state.trail.length < 2) return;
+      ctx.save();
+      ctx.strokeStyle = "rgba(217, 72, 53, 0.9)";
+      ctx.lineWidth = 2.5;
+      ctx.lineJoin = "round";
+      ctx.lineCap = "round";
+      ctx.beginPath();
+      state.trail.forEach((point, index) => {
+        const p = toScreen(point);
+        if (index === 0) ctx.moveTo(p.x, p.y);
+        else ctx.lineTo(p.x, p.y);
+      });
+      ctx.stroke();
+      ctx.restore();
+    }
+
+    function drawLinkage(solution) {
+      const points = [solution.a, solution.b, solution.c, solution.d].map(toScreen);
+      const coupler = toScreen(solution.coupler);
+
+      ctx.save();
+      ctx.lineCap = "round";
+      ctx.lineJoin = "round";
+
+      ctx.strokeStyle = "#6b7789";
+      ctx.lineWidth = 5;
+      ctx.beginPath();
+      ctx.moveTo(points[0].x, points[0].y);
+      ctx.lineTo(points[3].x, points[3].y);
+      ctx.stroke();
+
+      ctx.strokeStyle = "#1f6feb";
+      ctx.lineWidth = 7;
+      ctx.beginPath();
+      ctx.moveTo(points[0].x, points[0].y);
+      ctx.lineTo(points[1].x, points[1].y);
+      ctx.lineTo(points[2].x, points[2].y);
+      ctx.lineTo(points[3].x, points[3].y);
+      ctx.stroke();
+
+      ctx.strokeStyle = "rgba(8, 127, 140, 0.72)";
+      ctx.lineWidth = 2;
+      ctx.setLineDash([4, 6]);
+      ctx.beginPath();
+      ctx.moveTo(points[1].x, points[1].y);
+      ctx.lineTo(coupler.x, coupler.y);
+      ctx.stroke();
+      ctx.setLineDash([]);
+
+      for (const point of points) {
+        ctx.fillStyle = "#ffbd2e";
+        ctx.strokeStyle = "#162033";
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.arc(point.x, point.y, 7, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+      }
+
+      ctx.fillStyle = "#087f8c";
+      ctx.strokeStyle = "#ffffff";
+      ctx.lineWidth = 3;
+      ctx.beginPath();
+      ctx.arc(coupler.x, coupler.y, 7, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+      ctx.restore();
+    }
+
+    function drawLabels(solution) {
+      const entries = [
+        ["A", solution.a],
+        ["B", solution.b],
+        ["C", solution.c],
+        ["D", solution.d],
+        ["P", solution.coupler]
+      ];
+      ctx.save();
+      ctx.font = "700 13px Inter, system-ui, sans-serif";
+      ctx.textAlign = "center";
+      ctx.textBaseline = "middle";
+      for (const [label, point] of entries) {
+        const p = toScreen(point);
+        ctx.fillStyle = "rgba(255, 255, 255, 0.86)";
+        ctx.beginPath();
+        ctx.roundRect(p.x + 9, p.y - 24, 24, 20, 6);
+        ctx.fill();
+        ctx.fillStyle = "#162033";
+        ctx.fillText(label, p.x + 21, p.y - 14);
+      }
+      ctx.restore();
+    }
+
+    function drawUnreachable(solution, v) {
+      const a = toScreen(solution.a);
+      const b = toScreen(solution.b);
+      const d = toScreen(solution.d);
+
+      ctx.save();
+      ctx.lineCap = "round";
+      ctx.strokeStyle = "#6b7789";
+      ctx.lineWidth = 5;
+      ctx.beginPath();
+      ctx.moveTo(a.x, a.y);
+      ctx.lineTo(d.x, d.y);
+      ctx.stroke();
+
+      ctx.strokeStyle = "#1f6feb";
+      ctx.lineWidth = 7;
+      ctx.beginPath();
+      ctx.moveTo(a.x, a.y);
+      ctx.lineTo(b.x, b.y);
+      ctx.stroke();
+
+      ctx.setLineDash([7, 7]);
+      ctx.strokeStyle = "rgba(217, 72, 53, 0.52)";
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.arc(b.x, b.y, v.l3 * state.scale, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.beginPath();
+      ctx.arc(d.x, d.y, v.l4 * state.scale, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.restore();
+    }
+
+    function render(solution, v) {
+      const rect = canvas.getBoundingClientRect();
+      drawGrid(rect);
+      if (v.showGhost) drawReachEnvelope(v);
+      drawTrail();
+
+      if (solution.reachable) {
+        drawLinkage(solution);
+        drawLabels(solution);
+        labels.status.textContent = "closed mechanism";
+      } else {
+        drawUnreachable(solution, v);
+        labels.status.textContent = "cannot close at this crank angle";
+      }
+      updateLabels();
+    }
+
+    function maybeAddTrailPoint(solution) {
+      if (!solution.reachable) return;
+      const last = state.trail[state.trail.length - 1];
+      const p = solution.coupler;
+      const moved = !last || Math.hypot(p.x - last.x, p.y - last.y) > 1.4;
+      if (moved) state.trail.push({ x: p.x, y: p.y });
+      if (state.trail.length > 2400) state.trail.shift();
+    }
+
+    function resetTrail() {
+      state.trail = [];
+      updateLabels();
+    }
+
+    function resetDefaults() {
+      for (const [key, value] of Object.entries(defaults)) {
+        if (inputs[key].type === "checkbox") inputs[key].checked = value;
+        else inputs[key].value = value;
+      }
+      state.angle = 0;
+      resetTrail();
+    }
+
+    function drawFrame(time) {
+      const v = values();
+      const elapsed = Math.min(64, time - state.lastTime);
+      state.lastTime = time;
+      if (state.running) {
+        state.angle = (state.angle + elapsed * 0.0018 * v.speed) % (Math.PI * 2);
+      }
+      updateTransform(v);
+      const solution = solve(state.angle, v);
+      maybeAddTrailPoint(solution);
+      render(solution, v);
+      requestAnimationFrame(drawFrame);
+    }
+
+    function handleParameterChange() {
+      resetTrail();
+      updateLabels();
+    }
+
+    for (const input of [inputs.l1, inputs.l2, inputs.l3, inputs.l4, inputs.point, inputs.branch]) {
+      input.addEventListener("input", handleParameterChange);
+    }
+    inputs.speed.addEventListener("input", updateLabels);
+    inputs.showGhost.addEventListener("change", updateLabels);
+
+    buttons.playPause.addEventListener("click", () => {
+      state.running = !state.running;
+      buttons.playPause.textContent = state.running ? "Pause" : "Play";
+      buttons.playPause.classList.toggle("primary", state.running);
+    });
+    buttons.clearTrail.addEventListener("click", resetTrail);
+    buttons.reset.addEventListener("click", resetDefaults);
+
+    window.addEventListener("resize", () => {
+      configureCanvas();
+      resetTrail();
+    });
+
+    configureCanvas();
+    updateLabels();
+    requestAnimationFrame(drawFrame);
+  </script>
+</body>
+</html>
