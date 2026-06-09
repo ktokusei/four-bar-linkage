@@ -1,0 +1,9 @@
+# Ignore Codex/Claude agent skill directories and metadata
+.agents/
+.codex/
+*.md.bak
+.superpowers
+outputs
+work
+# Standard Mac OS junk
+.DS_Store
